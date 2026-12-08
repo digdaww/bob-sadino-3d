@@ -1,0 +1,63 @@
+name: Render Bob Sadino 3D Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      composition:
+        description: 'Resolusi video (Video = 1080x1920, Preview = 540x960)'
+        required: true
+        default: 'Video'
+        type: choice
+        options:
+          - Video
+          - Preview
+      look:
+        description: 'Kualitas pencahayaan (full = terbaik, lite = lebih cepat)'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - lite
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install Linux Chrome dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+
+      - name: Run scene & framing gates
+        env:
+          VIDEO: 02_bob_sadino
+        run: npx tsx --tsconfig src/videos/02_bob_sadino/tsconfig.json src/engine/check/gates.ts
+
+      - name: Render 3D Remotion Video
+        env:
+          VIDEO: 02_bob_sadino
+          REMOTION_LOOK: ${{ github.event.inputs.look }}
+          NODE_OPTIONS: --dns-result-order=ipv4first
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts ${{ github.event.inputs.composition }} out/bob_sadino_3d.mp4 --gl=swiftshader
+
+      - name: Upload rendered MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: bob-sadino-3d-video
+          path: out/bob_sadino_3d.mp4
+          retention-days: 14
